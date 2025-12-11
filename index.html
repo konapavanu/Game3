@@ -2,90 +2,207 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Grid Puzzle — Collect the Key & Reach the Door</title>
   <style>
-    :root{--bg:#f3f4f6;--tile:#ffffff;--tile-border:#d1d5db;--accent:#111827;--muted:#6b7280}
+    :root{
+      --bg:#f3f4f6;
+      --tile:#ffffff;
+      --tile-border:#d1d5db;
+      --accent:#111827;
+      --muted:#6b7280;
+
+      /* responsive sizing */
+      --cell-size: clamp(72px, 20vmin, 140px); /* width of a cell */
+      --cell-aspect: calc(120 / 140); /* height/width from original (120/140) */
+      --player-size: clamp(40px, 9vmin, 64px);
+      --icon-large: clamp(28px, 7vmin, 40px);
+      --gap: clamp(8px, 2vmin, 12px);
+      --pad: clamp(12px, 3vmin, 24px);
+      --btn-h: clamp(40px, 7vmin, 48px);
+      --radius: 10px;
+    }
+
     *{box-sizing:border-box}
-    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);margin:0;padding:24px;display:flex;gap:24px;align-items:flex-start;justify-content:center;color:var(--accent)}
-    .container{display:flex;gap:24px;align-items:flex-start}
-    .stage{background:transparent;padding:14px;border-radius:12px}
-    .grid{display:grid;grid-template-columns:repeat(3,140px);grid-template-rows:repeat(4,120px);gap:12px}
-    .cell{width:140px;height:120px;background:var(--tile);border-radius:8px;border:3px solid var(--tile-border);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-    .cell.active{box-shadow:0 6px 18px rgba(17,24,39,0.08);transform:translateY(-4px)}
-    .player{width:64px;height:64px;border-radius:8px;background:linear-gradient(180deg,#374151,#1f2937);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;position:relative}
-    .icon{font-size:38px;opacity:0.95}
-    .hud{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-    .panel{background:var(--tile);border-radius:10px;padding:12px 14px;border:2px solid var(--tile-border);min-width:260px}
-    .timer{display:flex;align-items:center;gap:12px}
-    .timer .circle{width:64px;height:64px;border-radius:50%;border:4px solid var(--tile-border);display:flex;align-items:center;justify-content:center;font-weight:700}
-    .title{font-size:13px;color:var(--muted)}
-    .controls{display:flex;gap:8px;margin-top:8px}
-    button{background:#111827;color:white;border:none;padding:8px 10px;border-radius:8px;cursor:pointer}
-    button.secondary{background:transparent;color:var(--accent);border:1px solid var(--tile-border)}
-    .footer{margin-top:8px;color:var(--muted);font-size:13px}
-    .message{margin-top:12px;font-weight:700}
-    .hidden-wall{font-size:40px;filter:grayscale(100%);opacity:0.95;pointer-events:none}
-    .mini-game{display:none;min-width:360px}
+    html,body{height:100%}
+    body{
+      font-family:Inter,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      background:var(--bg);
+      margin:0;
+      padding:env(safe-area-inset-top,16px) env(safe-area-inset-right,16px) env(safe-area-inset-bottom,16px) env(safe-area-inset-left,16px);
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+      color:var(--accent);
+      -webkit-font-smoothing:antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Layout: side-by-side on wide, stacked on narrow */
+    .container{
+      display:flex;
+      gap:var(--gap);
+      align-items:flex-start;
+      max-width:1100px;
+      width:100%;
+    }
+
+    .stage{background:transparent;padding:0;border-radius:12px;flex:1;display:flex;justify-content:center}
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(3, var(--cell-size));
+      grid-auto-rows: 1fr;
+      gap:var(--gap);
+      touch-action: manipulation; /* enable smooth tapping */
+      user-select:none;
+      -webkit-user-select:none;
+      align-content:start;
+      /* ensure grid doesn't overflow on small screens */
+      max-width: calc(var(--cell-size) * 3 + var(--gap) * 2);
+    }
+
+    .cell{
+      width:var(--cell-size);
+      aspect-ratio: 140 / 120; /* keeps original proportions but responsive */
+      background:var(--tile);
+      border-radius:var(--radius);
+      border:3px solid var(--tile-border);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+      overflow:hidden;
+      box-shadow: 0 2px 8px rgba(12,18,33,0.04);
+      transition: transform .08s ease, box-shadow .08s ease;
+      touch-action: manipulation;
+    }
+    .cell.active{ box-shadow:0 8px 22px rgba(17,24,39,0.08); transform: translateY(-4px); }
+
+    .player{
+      width:var(--player-size);
+      height:var(--player-size);
+      border-radius:8px;
+      background:linear-gradient(180deg,#374151,#1f2937);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:white;
+      font-weight:700;
+      position:relative;
+      font-size:calc(var(--player-size) * 0.45);
+      line-height:1;
+      box-shadow: 0 6px 18px rgba(17,24,39,0.12);
+      pointer-events:none;
+    }
+    .icon{ font-size:var(--icon-large); opacity:0.98; pointer-events:none; }
+
+    .hud{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      align-items:flex-start;
+      width:320px;
+      min-width:260px;
+    }
+    .panel{
+      background:var(--tile);
+      border-radius:10px;
+      padding:12px 14px;
+      border:2px solid var(--tile-border);
+      width:100%;
+    }
+
+    .timer{ display:flex; align-items:center; gap:12px; }
+    .timer .circle{
+      width:64px; height:64px; border-radius:50%;
+      border:4px solid var(--tile-border);
+      display:flex; align-items:center; justify-content:center; font-weight:700;
+      min-width:52px; min-height:52px;
+      font-size:14px;
+    }
+
+    .title{ font-size:13px; color:var(--muted) }
+    .controls{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+    button{
+      background:#111827; color:white; border:none; padding:8px 12px; border-radius:10px; cursor:pointer;
+      height:var(--btn-h); min-width:120px; font-weight:700; touch-action:manipulation;
+    }
+    button.secondary{ background:transparent; color:var(--accent); border:1px solid var(--tile-border) }
+    .footer{ margin-top:8px; color:var(--muted); font-size:13px }
+    .message{ margin-top:12px; font-weight:700 }
+    .hidden-wall{ font-size: clamp(28px, 6vmin, 40px); filter:grayscale(100%); opacity:0.95; pointer-events:none; }
+
+    .mini-game{ display:none; min-width:260px; }
+
     .pulse { animation: pulse 0.45s ease-in-out; }
     @keyframes pulse { 0%{transform:scale(1)} 50%{transform:scale(1.06)} 100%{transform:scale(1)} }
-    @media(max-width:720px){
-      body{padding:12px}
-      .grid{grid-template-columns:repeat(3,92px);grid-template-rows:repeat(4,84px);gap:8px}
-      .cell{width:92px;height:84px}
-      .player{width:48px;height:48px}
-      .timer .circle{width:52px;height:52px}
+
+    /* Smaller screens: stack HUD under grid and make HUD full width */
+    @media (max-width:880px){
+      .container{ flex-direction:column; align-items:center; gap:16px; padding-bottom:env(safe-area-inset-bottom,12px); }
+      .hud{ width:100%; min-width:0; max-width:720px }
+      .grid{ justify-self:center; }
+      .panel{ padding:14px; }
+      .timer .circle{ width:52px; height:52px; font-size:13px; }
+      button{ min-width:100px; }
+    }
+
+    /* Very small phones */
+    @media (max-width:420px){
+      :root{ --cell-size: clamp(60px, 22vmin, 110px); --player-size: clamp(34px, 11vmin, 48px); --icon-large: clamp(20px, 6vmin, 32px); --btn-h:44px; }
+      .container{ padding:8px; }
+      .footer{ font-size:12px }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="stage">
-      <div class="grid" id="grid"></div>
+    <div class="stage" aria-hidden="false">
+      <div class="grid" id="grid" role="grid" aria-label="Game board"></div>
     </div>
 
-    <div class="hud">
-      <div class="panel">
-        <div style="display:flex;align-items:center;justify-content:space-between">
-          <div>
+    <div class="hud" aria-live="polite">
+      <div class="panel" role="region" aria-label="Game controls and status">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div style="flex:1;min-width:0">
             <div style="font-weight:800">Collect 1 KEY</div>
             <div class="title">then get to the DOOR — beware hidden walls</div>
             <div id="levelLabel" style="font-size:12px;color:var(--muted);margin-top:6px">Level: 1</div>
           </div>
-          <div class="timer">
-            <div class="circle" id="timerCircle">4:00</div>
+          <div class="timer" aria-hidden="false">
+            <div class="circle" id="timerCircle" aria-live="polite">4:00</div>
           </div>
         </div>
 
         <div class="message" id="status">Objective: collect the key and reach the door</div>
 
-        <div class="controls">
-          <button id="startBtn">Start</button>
+        <div class="controls" role="group" aria-label="Game actions">
+          <button id="startBtn" aria-pressed="false">Start</button>
           <button id="restartBtn" class="secondary">Restart</button>
           <button id="revealBtn" class="secondary">Reveal All Walls (Debug)</button>
         </div>
         <div class="footer">Controls: Arrow keys / WASD — or tap an adjacent cell to move</div>
       </div>
 
-      <div class="panel">
+      <div class="panel" role="region" aria-label="Game info">
         <div style="font-weight:700">Game Info</div>
         <div style="margin-top:8px;color:var(--muted)">Grid: 3 × 4<br>Start: bottom-left<br>Key: top-center<br>Door: bottom-right<br>Hidden walls: random cells — invisible until discovered</div>
       </div>
 
       <!-- Mini-game area (opens after completion) -->
-      <div class="panel mini-game" id="miniGamePanel">
+      <div class="panel mini-game" id="miniGamePanel" aria-hidden="true">
         <div style="font-weight:800;margin-bottom:8px">Mini Game: Number Order</div>
-        <div style="color:var(--muted);margin-bottom:8px">Click the four numbers from lowest to highest within 15 seconds</div>
-        <div id="numbers" style="display:flex;gap:8px;margin-bottom:12px"></div>
+        <div style="color:var(--muted);margin-bottom:8px">Tap the four numbers from lowest to highest within 15 seconds</div>
+        <div id="numbers" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"></div>
         <div class="timer"><div class="circle" id="miniTimer">0:15</div></div>
-        <div style="margin-top:8px;display:flex;gap:8px"><button id="miniStart">Play Mini Game</button><button id="miniRestart" class="secondary">Reset Mini</button></div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button id="miniStart">Play Mini Game</button><button id="miniRestart" class="secondary">Reset Mini</button></div>
         <div id="miniStatus" style="margin-top:8px;font-weight:700"></div>
       </div>
     </div>
   </div>
 
 <script>
-// Configuration
+// Configuration (unchanged)
 const COLS = 3; const ROWS = 4;
 const START_ROW = ROWS - 1; const START_COL = 0;
 const KEY_POS = {r:0, c:1}; const DOOR_POS = {r:3, c:2};
@@ -93,20 +210,17 @@ const MAX_TIMER_SECONDS = 239; // 3:59 shown initially
 const BASE_HIDDEN = 2; // base hidden walls
 const MAX_HIDDEN = 5; // cap
 
-// Hidden wall set
+// State variables
 let hiddenWalls = new Set(); // positions as 'r,c'
-
-// Level / difficulty
 let level = 1;
 function currentHiddenCount(){ return Math.min(MAX_HIDDEN, BASE_HIDDEN + (level-1)); }
 
-// State
 let player = {r: START_ROW, c: START_COL};
 let hasKey = false;
 let timerInterval = null;
 let running = false;
 let cells = [];
-let remainingSeconds = MAX_TIMER_SECONDS; // maintain remaining seconds across wall-hit restarts
+let remainingSeconds = MAX_TIMER_SECONDS;
 
 const gridEl = document.getElementById('grid');
 const statusEl = document.getElementById('status');
@@ -117,12 +231,34 @@ const revealBtn = document.getElementById('revealBtn');
 const levelLabel = document.getElementById('levelLabel');
 const miniPanel = document.getElementById('miniGamePanel');
 
-// Build grid
+// helper: unified pointer handler for reliable taps on mobile & desktop
+function attachTap(el, handler){
+  if(window.PointerEvent){
+    el.addEventListener('pointerdown', (ev)=>{ // pointerdown is fast and reliable
+      // ignore non-primary buttons
+      if(ev.button && ev.button !== 0) return;
+      ev.preventDefault();
+      handler({ currentTarget: el, pointerEvent: ev });
+    });
+  } else {
+    el.addEventListener('touchstart', (ev)=>{ ev.preventDefault(); handler({ currentTarget: el, pointerEvent: ev }); }, {passive:false});
+    el.addEventListener('mousedown', (ev)=>{ if(ev.button!==0) return; handler({ currentTarget: el, pointerEvent: ev }); });
+  }
+}
+
+// Build grid with responsive cells
 for(let r=0;r<ROWS;r++){
   for(let c=0;c<COLS;c++){
-    const el = document.createElement('div'); el.className='cell'; el.dataset.r=r; el.dataset.c=c;
-    el.addEventListener('click', onCellClick);
-    gridEl.appendChild(el); cells.push(el);
+    const el = document.createElement('div');
+    el.className='cell';
+    el.dataset.r = r;
+    el.dataset.c = c;
+    // attach tap instead of click to remove 300ms delays on some devices
+    attachTap(el, onCellClick);
+    // keyboard & a11y: allow focus
+    el.tabIndex = -1;
+    gridEl.appendChild(el);
+    cells.push(el);
   }
 }
 function idx(r,c){ return r*COLS + c; }
@@ -157,54 +293,80 @@ function randHiddenWalls(){
   let attempts = 0; const maxAttempts = 500;
   while(attempts < maxAttempts){
     attempts++;
-    // shuffle candidates
     for(let i=candidates.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [candidates[i],candidates[j]]=[candidates[j],candidates[i]]; }
     const pick = new Set(candidates.slice(0, Math.min(count, candidates.length)));
-    // check solvability
     const start = {r:START_ROW, c:START_COL};
     const key = {r:KEY_POS.r, c:KEY_POS.c};
     const door = {r:DOOR_POS.r, c:DOOR_POS.c};
     if(pathExists(start, key, pick) && pathExists(key, door, pick)){
-      hiddenWalls = pick; return; // success
+      hiddenWalls = pick; return;
     }
   }
-  // fallback: if couldn't find solvable placement, clear walls
   hiddenWalls = new Set();
 }
 
 function render(){
   cells.forEach(el=>{ el.className='cell'; el.innerHTML=''; });
-  // player
-  const pEl = document.createElement('div'); pEl.className='player'; pEl.innerHTML='<span class="icon">👤</span>'; cells[idx(player.r,player.c)].appendChild(pEl);
-  // key
-  if(!hasKey){ const kEl = document.createElement('div'); kEl.style.fontSize='36px'; kEl.className='icon'; kEl.textContent='🔑'; cells[idx(KEY_POS.r,KEY_POS.c)].appendChild(kEl); }
+  // draw player
+  const pEl = document.createElement('div');
+  pEl.className='player';
+  pEl.setAttribute('aria-hidden','true');
+  pEl.innerHTML = '<span class="icon">👤</span>';
+  cells[idx(player.r,player.c)].appendChild(pEl);
+
+  // key (if not collected)
+  if(!hasKey){
+    const kEl = document.createElement('div');
+    kEl.style.fontSize = 'calc(var(--icon-large))';
+    kEl.className = 'icon';
+    kEl.textContent = '🔑';
+    kEl.setAttribute('aria-hidden','true');
+    cells[idx(KEY_POS.r,KEY_POS.c)].appendChild(kEl);
+  }
+
   // door
-  const dEl = document.createElement('div'); dEl.style.display='flex'; dEl.style.flexDirection='column'; dEl.style.alignItems='center'; dEl.style.gap='6px';
-  const doorIcon = document.createElement('div'); doorIcon.className='icon'; doorIcon.textContent='🚪'; doorIcon.style.fontSize='40px'; dEl.appendChild(doorIcon);
-  const lockLabel = document.createElement('div'); lockLabel.style.fontSize='12px'; lockLabel.style.color='var(--muted)'; lockLabel.textContent = hasKey ? 'Unlocked' : 'Locked'; dEl.appendChild(lockLabel);
+  const dEl = document.createElement('div');
+  dEl.style.display='flex'; dEl.style.flexDirection='column'; dEl.style.alignItems='center'; dEl.style.gap='6px';
+  const doorIcon = document.createElement('div'); doorIcon.className='icon'; doorIcon.textContent='🚪'; doorIcon.style.fontSize='calc(var(--icon-large) * 1.05)';
+  const lockLabel = document.createElement('div'); lockLabel.style.fontSize='12px'; lockLabel.style.color='var(--muted)'; lockLabel.textContent = hasKey ? 'Unlocked' : 'Locked';
+  dEl.appendChild(doorIcon); dEl.appendChild(lockLabel);
   cells[idx(DOOR_POS.r,DOOR_POS.c)].appendChild(dEl);
-  // neighbors highlight
+
+  // highlight neighbors for movement hints
   highlightNeighbors(player.r, player.c);
-  // status
-  if(!running) statusEl.textContent = 'Press Start to begin'; else if(!hasKey) statusEl.textContent = 'Find and collect the key — hidden walls will restart you when stepped on'; else statusEl.textContent = 'Key collected — go to the door!';
-  // timer update shown always
+
+  // status + timer
+  if(!running) statusEl.textContent = 'Press Start to begin';
+  else if(!hasKey) statusEl.textContent = 'Find and collect the key — hidden walls will restart you when stepped on';
+  else statusEl.textContent = 'Key collected — go to the door!';
   timerEl.textContent = formatTime(remainingSeconds);
   levelLabel.textContent = `Level: ${level}`;
 }
 
-function highlightNeighbors(r,c){ const dirs=[[0,0],[1,0],[-1,0],[0,1],[0,-1]]; dirs.forEach(d=>{ const rr=r+d[0], cc=c+d[1]; if(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS) cells[idx(rr,cc)].classList.add('active'); }); }
+function highlightNeighbors(r,c){
+  const dirs=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+  dirs.forEach(d=>{
+    const rr=r+d[0], cc=c+d[1];
+    if(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS) cells[idx(rr,cc)].classList.add('active');
+  });
+}
 
-// Move logic
-function moveTo(r,c){ if(!running) return; if(r<0||r>=ROWS||c<0||c>=COLS) return; player.r=r; player.c=c;
+// Movement logic
+function moveTo(r,c){
+  if(!running) return;
+  if(r<0||r>=ROWS||c<0||c>=COLS) return;
+  player.r=r; player.c=c;
   const posKey = `${r},${c}`;
-  // if stepping on hidden wall
+
+  // hidden wall hit
   if(hiddenWalls.has(posKey)){
     flashMessage('You hit a hidden wall!');
-    // temporarily show the wall
-    const tempWall = document.createElement('div'); tempWall.className = 'hidden-wall'; tempWall.textContent = '🧱'; cells[idx(r,c)].appendChild(tempWall);
-    cells[idx(r,c)].classList.add('pulse'); setTimeout(()=>cells[idx(r,c)].classList.remove('pulse'),420);
+    const tempWall = document.createElement('div'); tempWall.className = 'hidden-wall'; tempWall.textContent = '🧱';
+    cells[idx(r,c)].appendChild(tempWall);
+    cells[idx(r,c)].classList.add('pulse');
+    setTimeout(()=>cells[idx(r,c)].classList.remove('pulse'),420);
 
-    // remove the wall permanently (it disappears after hit) so it won't block later
+    // delete wall so it won't block later
     hiddenWalls.delete(posKey);
 
     // restart briefly without resetting remainingSeconds
@@ -214,97 +376,171 @@ function moveTo(r,c){ if(!running) return; if(r<0||r>=ROWS||c<0||c>=COLS) return
   }
 
   // Collect key
-  if(player.r===KEY_POS.r && player.c===KEY_POS.c && !hasKey){ hasKey=true; flashMessage('Key collected!'); }
-  // Reach door
-  if(player.r===DOOR_POS.r && player.c===DOOR_POS.c){ if(hasKey) win(); else flashMessage('Door is locked — find the key first'); }
+  if(player.r===KEY_POS.r && player.c===KEY_POS.c && !hasKey){
+    hasKey=true; flashMessage('Key collected!');
+  }
+  // Reach door logic
+  if(player.r===DOOR_POS.r && player.c===DOOR_POS.c){
+    if(hasKey) win(); else flashMessage('Door is locked — find the key first');
+  }
   render();
 }
 
-function onCellClick(e){ const r=parseInt(e.currentTarget.dataset.r,10); const c=parseInt(e.currentTarget.dataset.c,10); const dr=Math.abs(r-player.r); const dc=Math.abs(c-player.c); if((dr+dc)===1) moveTo(r,c); }
+// cell tap handler (from attachTap)
+function onCellClick(evt){
+  const el = evt.currentTarget;
+  const r = parseInt(el.dataset.r,10);
+  const c = parseInt(el.dataset.c,10);
+  const dr = Math.abs(r-player.r), dc = Math.abs(c-player.c);
+  if((dr+dc)===1) moveTo(r,c);
+}
 
-window.addEventListener('keydown',(e)=>{ if(!running) return; const key=e.key.toLowerCase(); if(key==='arrowup' || key==='w') moveTo(player.r-1, player.c); else if(key==='arrowdown' || key==='s') moveTo(player.r+1, player.c); else if(key==='arrowleft' || key==='a') moveTo(player.r, player.c-1); else if(key==='arrowright' || key==='d') moveTo(player.r, player.c+1); });
+// keyboard controls remain
+window.addEventListener('keydown',(e)=>{
+  if(!running) return;
+  const key=e.key.toLowerCase();
+  if(key==='arrowup' || key==='w') moveTo(player.r-1, player.c);
+  else if(key==='arrowdown' || key==='s') moveTo(player.r+1, player.c);
+  else if(key==='arrowleft' || key==='a') moveTo(player.r, player.c-1);
+  else if(key==='arrowright' || key==='d') moveTo(player.r, player.c+1);
+});
 
-// Timer — use remainingSeconds so restarts don't reset it unless a full restart
+// Timer
 function formatTime(s){ const mm=Math.floor(s/60).toString(); const ss=(s%60).toString().padStart(2,'0'); return `${mm}:${ss}`; }
 function startTimer(){ if(timerInterval) clearInterval(timerInterval); timerInterval = setInterval(()=>{ remainingSeconds--; timerEl.textContent = formatTime(remainingSeconds); if(remainingSeconds<=0){ clearInterval(timerInterval); timerInterval=null; fullGameOver(false); } },1000); }
 function stopTimer(){ if(timerInterval){ clearInterval(timerInterval); timerInterval=null; } }
 
-function startGame(){ running=true; hasKey=false; player={r:START_ROW,c:START_COL}; // generate walls if first time
-  randHiddenWalls(); startTimer(); render(); }
+function startGame(){
+  running=true;
+  hasKey=false;
+  player={r:START_ROW,c:START_COL};
+  randHiddenWalls();
+  startTimer();
+  render();
+}
 
 function restartAfterWall(){
-  // Called after a short reveal when player hits a hidden wall
   stopTimer();
   player = {r:START_ROW, c:START_COL};
-  hasKey = false; // lose key on restart
+  hasKey = false;
   render();
   setTimeout(()=>{ running = true; startTimer(); render(); },120);
 }
 
-function restartGame(){ // full restart that regenerates walls and timer
-  running=false; stopTimer(); player={r:START_ROW,c:START_COL}; hasKey=false; remainingSeconds = MAX_TIMER_SECONDS; randHiddenWalls(); render(); }
+function restartGame(){
+  running=false; stopTimer();
+  player={r:START_ROW,c:START_COL}; hasKey=false;
+  remainingSeconds = MAX_TIMER_SECONDS;
+  randHiddenWalls(); render();
+}
 
 function nextLevel(){
   level++;
-  // increase difficulty by regenerating walls (currentHiddenCount will increase)
-  remainingSeconds = MAX_TIMER_SECONDS; // reset timer for new level
+  remainingSeconds = MAX_TIMER_SECONDS;
   player = {r:START_ROW, c:START_COL}; hasKey = false; running = false;
   randHiddenWalls(); render();
-  // auto-start next level
   setTimeout(()=>{ startGame(); },200);
 }
 
-function fullGameOver(won){ running=false; stopTimer(); if(won){ statusEl.textContent='You win! Key used to open the door 🎉'; showCompletionOverlay('You cleared the level — proceed?'); } else { statusEl.textContent='Time up — game over'; showCompletionOverlay('Time Up — Game Over'); } }
+function fullGameOver(won){
+  running=false; stopTimer();
+  if(won){ statusEl.textContent='You win! Key used to open the door 🎉'; showCompletionOverlay('You cleared the level — proceed?'); }
+  else { statusEl.textContent='Time up — game over'; showCompletionOverlay('Time Up — Game Over'); }
+}
 
 function win(){ fullGameOver(true); }
 
-function flashMessage(msg){ const prev=statusEl.textContent; statusEl.textContent=msg; setTimeout(()=>{ statusEl.textContent = running ? (hasKey ? 'Key collected — go to the door!' : 'Find and collect the key — hidden walls will restart you when stepped on') : prev; },1200); }
+function flashMessage(msg){
+  const prev=statusEl.textContent;
+  statusEl.textContent=msg;
+  setTimeout(()=>{ statusEl.textContent = running ? (hasKey ? 'Key collected — go to the door!' : 'Find and collect the key — hidden walls will restart you when stepped on') : prev; },1200);
+}
 
-function showCompletionOverlay(text){ const o=document.createElement('div'); o.style.position='fixed'; o.style.left=0; o.style.top=0; o.style.right=0; o.style.bottom=0; o.style.display='flex'; o.style.alignItems='center'; o.style.justifyContent='center'; o.style.background='rgba(2,6,23,0.5)'; o.style.zIndex=9999;
-  const c=document.createElement('div'); c.style.background='white'; c.style.padding='28px'; c.style.borderRadius='12px'; c.style.textAlign='center'; c.innerHTML=`<div style="font-size:22px;font-weight:800;margin-bottom:8px">${text}</div><div style="margin-bottom:16px;color:var(--muted)">Hidden walls will be regenerated for the next level.</div>`;
-  const b1=document.createElement('button'); b1.textContent='Next Level'; b1.style.marginRight='8px'; b1.onclick=()=>{ document.body.removeChild(o); nextLevel(); };
-  const b2=document.createElement('button'); b2.textContent='Restart Level'; b2.className='secondary'; b2.onclick=()=>{ document.body.removeChild(o); restartGame(); };
+function showCompletionOverlay(text){
+  const o=document.createElement('div'); o.style.position='fixed'; o.style.left=0; o.style.top=0; o.style.right=0; o.style.bottom=0;
+  o.style.display='flex'; o.style.alignItems='center'; o.style.justifyContent='center'; o.style.background='rgba(2,6,23,0.5)'; o.style.zIndex=9999;
+  const c=document.createElement('div'); c.style.background='white'; c.style.padding='28px'; c.style.borderRadius='12px'; c.style.textAlign='center';
+  c.innerHTML=`<div style="font-size:22px;font-weight:800;margin-bottom:8px">${text}</div><div style="margin-bottom:16px;color:var(--muted)">Hidden walls will be regenerated for the next level.</div>`;
+  const b1=document.createElement('button'); b1.textContent='Next Level'; b1.style.marginRight='8px';
+  b1.onclick=()=>{ document.body.removeChild(o); nextLevel(); };
+  const b2=document.createElement('button'); b2.textContent='Restart Level'; b2.className='secondary';
+  b2.onclick=()=>{ document.body.removeChild(o); restartGame(); };
   c.appendChild(b1); c.appendChild(b2); o.appendChild(c); document.body.appendChild(o);
 }
 
-revealBtn.addEventListener('click', ()=>{ // debug: reveal all hidden walls for a moment
+// Reveal debug
+revealBtn.addEventListener('click', ()=>{
   hiddenWalls.forEach(k=>{ const [r,c] = k.split(',').map(Number); const temp = document.createElement('div'); temp.className='hidden-wall'; temp.textContent='🧱'; cells[idx(r,c)].appendChild(temp); });
   setTimeout(()=>{ render(); },1000);
 });
-startBtn.addEventListener('click', ()=>{ if(!running) startGame(); }); restartBtn.addEventListener('click', ()=>{ restartGame(); });
+startBtn.addEventListener('click', ()=>{ if(!running) startGame(); });
+restartBtn.addEventListener('click', ()=>{ restartGame(); });
 
 // Initial setup
 randHiddenWalls(); render(); timerEl.textContent = formatTime(remainingSeconds);
 
-// --- Mini-game: Number Order (opens after completion) ---
-const miniStart = document.getElementById('miniStart'); const miniRestart = document.getElementById('miniRestart'); const numbersEl = document.getElementById('numbers'); const miniTimerEl = document.getElementById('miniTimer'); const miniStatus = document.getElementById('miniStatus');
+// --- Mini-game: Number Order (unchanged logic, but mobile-friendly button sizes) ---
+const miniStart = document.getElementById('miniStart');
+const miniRestart = document.getElementById('miniRestart');
+const numbersEl = document.getElementById('numbers');
+const miniTimerEl = document.getElementById('miniTimer');
+const miniStatus = document.getElementById('miniStatus');
 let miniInterval=null; let miniTime=15; let currentIndex=0; let miniNumbers=[];
 
-function openMiniGame(){ // show panel and initialize
-  miniPanel.style.display='block'; miniStatus.textContent=''; prepareMini(); }
+// Show mini when level complete (you can call openMiniGame() from nextLevel or showCompletionOverlay if you prefer)
+function openMiniGame(){
+  miniPanel.style.display='block';
+  miniPanel.setAttribute('aria-hidden','false');
+  miniStatus.textContent='';
+  prepareMini();
+}
 
-function prepareMini(){ // generate 4 unique numbers 1-9
-  const pool=[]; for(let i=1;i<=9;i++) pool.push(i); for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
-  miniNumbers = pool.slice(0,4); // shuffled
-  currentIndex=0; renderMiniNumbers(); miniTime=15; miniTimerEl.textContent = formatMiniTime(miniTime); }
+function prepareMini(){
+  const pool=[]; for(let i=1;i<=9;i++) pool.push(i);
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  miniNumbers = pool.slice(0,4);
+  currentIndex=0; renderMiniNumbers(); miniTime=15; miniTimerEl.textContent = formatMiniTime(miniTime);
+}
 
-function renderMiniNumbers(){ numbersEl.innerHTML=''; miniNumbers.forEach((n, i)=>{ const b=document.createElement('button'); b.textContent=n; b.style.padding='12px 16px'; b.style.borderRadius='8px'; b.style.fontWeight='700'; b.onclick=()=>onNumberClick(n,i); numbersEl.appendChild(b); }); }
+function renderMiniNumbers(){
+  numbersEl.innerHTML=''; miniNumbers.forEach((n, i)=>{
+    const b=document.createElement('button');
+    b.textContent=n;
+    b.style.padding='12px 16px'; b.style.borderRadius='8px'; b.style.fontWeight='700';
+    b.style.minWidth='48px';
+    // use attachTap for fast response
+    attachTap(b, ()=>onNumberClick(n,i));
+    numbersEl.appendChild(b);
+  });
+}
 
-function onNumberClick(n,i){ const sorted = [...miniNumbers].slice().sort((a,b)=>a-b);
- if(n===sorted[currentIndex]){ currentIndex++; miniStatus.textContent=`Good! ${currentIndex}/${miniNumbers.length}`; if(currentIndex===miniNumbers.length){ finishMini(true); } }
- else{ finishMini(false); } }
+function onNumberClick(n,i){
+  const sorted = [...miniNumbers].slice().sort((a,b)=>a-b);
+  if(n===sorted[currentIndex]){ currentIndex++; miniStatus.textContent=`Good! ${currentIndex}/${miniNumbers.length}`; if(currentIndex===miniNumbers.length){ finishMini(true); } }
+  else{ finishMini(false); }
+}
 
 function startMiniTimer(){ if(miniInterval) clearInterval(miniInterval); miniInterval = setInterval(()=>{ miniTime--; miniTimerEl.textContent = formatMiniTime(miniTime); if(miniTime<=0){ clearInterval(miniInterval); finishMini(false); } },1000); }
 function stopMiniTimer(){ if(miniInterval){ clearInterval(miniInterval); miniInterval=null; } }
 function formatMiniTime(s){ return `0:${s.toString().padStart(2,'0')}`; }
 
-function finishMini(success){ stopMiniTimer(); if(success){ miniStatus.textContent='Mini-game cleared!'; const o=document.createElement('div'); o.style.position='fixed'; o.style.left=0; o.style.top=0; o.style.right=0; o.style.bottom=0; o.style.display='flex'; o.style.alignItems='center'; o.style.justifyContent='center'; o.style.background='rgba(2,6,23,0.5)'; o.style.zIndex=9999;
-  const c=document.createElement('div'); c.style.background='white'; c.style.padding='28px'; c.style.borderRadius='12px'; c.style.textAlign='center'; c.innerHTML=`<div style="font-size:22px;font-weight:800;margin-bottom:8px">Mini-game Complete!</div><div style="margin-bottom:16px;color:var(--muted)">Thanks for playing — you can restart the full game to try again.</div>`;
-  const b=document.createElement('button'); b.textContent='Close'; b.onclick=()=>{ document.body.removeChild(o); miniPanel.style.display='none'; restartGame(); };
-  c.appendChild(b); o.appendChild(c); document.body.appendChild(o);
- } else { miniStatus.textContent='Failed — try again'; } }
+function finishMini(success){
+  stopMiniTimer();
+  if(success){
+    miniStatus.textContent='Mini-game cleared!';
+    const o=document.createElement('div'); o.style.position='fixed'; o.style.left=0; o.style.top=0; o.style.right=0; o.style.bottom=0;
+    o.style.display='flex'; o.style.alignItems='center'; o.style.justifyContent='center'; o.style.background='rgba(2,6,23,0.5)'; o.style.zIndex=9999;
+    const c=document.createElement('div'); c.style.background='white'; c.style.padding='28px'; c.style.borderRadius='12px'; c.style.textAlign='center';
+    c.innerHTML=`<div style="font-size:22px;font-weight:800;margin-bottom:8px">Mini-game Complete!</div><div style="margin-bottom:16px;color:var(--muted)">Thanks for playing — you can restart the full game to try again.</div>`;
+    const b=document.createElement('button'); b.textContent='Close';
+    b.onclick=()=>{ document.body.removeChild(o); miniPanel.style.display='none'; miniPanel.setAttribute('aria-hidden','true'); restartGame(); };
+    c.appendChild(b); o.appendChild(c); document.body.appendChild(o);
+  } else {
+    miniStatus.textContent='Failed — try again';
+  }
+}
 
-miniStart.addEventListener('click', ()=>{ prepareMini(); startMiniTimer(); miniStatus.textContent='Click numbers in ascending order'; });
+miniStart.addEventListener('click', ()=>{ prepareMini(); startMiniTimer(); miniStatus.textContent='Tap numbers in ascending order'; });
 miniRestart.addEventListener('click', ()=>{ prepareMini(); stopMiniTimer(); miniStatus.textContent='Mini reset'; });
 
 </script>
